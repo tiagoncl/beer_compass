@@ -39,5 +39,6 @@ class FetchedPlacesProvider:
             name=tags.get("name", "Unnamed beer source"),
             latitude=point["lat"],
             longitude=point["lon"],
+            category=tags.get("amenity") or tags.get("shop") or "",
             hours=hours,
         )

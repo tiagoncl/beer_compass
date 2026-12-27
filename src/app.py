@@ -10,7 +10,6 @@ from beer_compass.managers.location_manager import LocationManager
 from beer_compass.map_providers.fetched_places_provider import FetchedPlacesProvider
 
 app = FastAPI()
-location_manager = LocationManager()
 
 PAGE = Path(__file__).parent / "beer_compass" / "static" / "index.html"
 
@@ -31,8 +30,9 @@ def index():
 @app.post("/get_closest_beer_location")
 def get_closest_beer_location(latitude: float, longitude: float, elements: list[dict]):
     current = SimpleNamespace(latitude=latitude, longitude=longitude)
+    location_manager = LocationManager(FetchedPlacesProvider(elements))
     place = location_manager.get_recommendable_locations(
-        current, FetchedPlacesProvider(elements)
+        current
     )
 
     if place is None:
