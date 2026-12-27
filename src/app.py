@@ -14,7 +14,7 @@ from beer_compass.map_providers.open_street_map_provider import OpenStreetMapPro
 
 app = FastAPI()
 map_provider = OpenStreetMapProvider()
-location_manager = LocationManager(map_provider)
+location_manager = LocationManager()
 
 
 def bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -30,12 +30,12 @@ def index():
     return FileResponse(PAGE)
 
 
-@app.get("/get_closest_beer_location")
+@app.post("/get_closest_beer_location")
 def get_closest_beer_location(latitude: float, longitude: float):
     #my_location = IPGeolocationProvider().get_current_location()
     current = SimpleNamespace(latitude=latitude, longitude=longitude)
     try:
-        place = location_manager.get_recommendable_locations(current)
+        place = location_manager.get_recommendable_locations(current, map_provider)
     except requests.RequestException as e:
         raise HTTPException(status_code=502, detail=f"Overpass error: {e}")
 
