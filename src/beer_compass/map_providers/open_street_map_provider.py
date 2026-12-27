@@ -1,12 +1,16 @@
-from datetime import datetime, timedelta
+import socket
 from math import radians, sin, cos, asin, sqrt
 
 import requests
+import urllib3.util.connection
 from opening_hours import OpeningHours
 
 from beer_compass.models.beer_vendor import BeerVendor
 
-URL = "https://overpass.private.coffee/api/interpreter"
+# Connect over IPv4 only, to try to fix "Network is unreachable" on Render
+urllib3.util.connection.allowed_gai_family = lambda: socket.AF_INET
+
+URL = "https://overpass-api.de/api/interpreter"
 DEFAULT_RADIUS = 100
 
 class OpenStreetMapProvider:
