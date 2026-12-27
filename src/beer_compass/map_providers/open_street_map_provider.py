@@ -6,7 +6,7 @@ from opening_hours import OpeningHours
 
 from beer_compass.models.beer_vendor import BeerVendor
 
-URL = "https://overpass-api.de/api/interpreter"
+URL = "https://overpass.private.coffee/api/interpreter"
 DEFAULT_RADIUS = 100
 
 class OpenStreetMapProvider:
