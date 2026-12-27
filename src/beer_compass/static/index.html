@@ -41,6 +41,7 @@ const $ = (id) => document.getElementById(id);
 let bearing = null, heading = null, rotation = 0;
 let lastFetch = null, busy = false;
 let elements = null, fetchedAt = null;
+let target = null; // the place we are walking to
 
 // The phone asks OpenStreetMap itself, and again after moving 100 m
 async function loadPlaces(coords) {
@@ -72,7 +73,20 @@ function draw() {
   $("needle").style.transform = `rotate(${rotation}deg)`;
 }
 
+// Runs on every GPS reading, without calling the server
+function showDistance(coords) {
+  if (!target) return;
+  const away = Math.round(metres(coords, target));
+  const arrived = away <= 20;
+  $("dial").hidden = arrived;
+  $("distance").textContent = arrived ? "Cheers!" : `${away} m`;
+  $("status").textContent = arrived ? "You’ve arrived"
+    : target.closes_in != null && target.closes_in <= 60 ? `Closes in ${target.closes_in} min`
+    : "";
+}
+
 async function update({ coords }) {
+  showDistance(coords);
   if (busy || (lastFetch && metres(lastFetch, coords) < 10)) return;
   busy = true;
   try {
@@ -84,6 +98,7 @@ async function update({ coords }) {
     });
     if (res.status === 404) {
       bearing = null;
+      target = null;
       $("dial").hidden = false;
       $("distance").textContent = "";
       $("name").textContent = "No open beer nearby";
@@ -94,13 +109,8 @@ async function update({ coords }) {
       const place = await res.json();
       bearing = place.bearing;
       $("name").textContent = place.name;
-      const away = Math.round(metres(coords, place));
-      const arrived = away <= 20;
-      $("dial").hidden = arrived;
-      $("distance").textContent = arrived ? "Cheers!" : `${away} m`;
-      $("status").textContent = arrived ? "You’ve arrived"
-        : place.closes_in != null && place.closes_in <= 60 ? `Closes in ${place.closes_in} min`
-        : "";
+      target = place;
+      showDistance(coords);
       $("compass").textContent = heading === null
         ? "No compass yet, so up means north. On iPhone, tap the screen." : "";
       draw();
