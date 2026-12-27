@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#000000">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beer compass</title>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap" rel="stylesheet">
+<style>
+  body {
+    margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 1.5rem;
+    background: #000; color: #ffc400; text-align: center;
+    font: 1.1rem/1.4 system-ui, sans-serif;
+  }
+  h1 { color: #ffc400; font: 2.2rem/1.1 "Bagel Fat One", system-ui, sans-serif; margin: 0 1rem; }
+  #dial {
+    width: min(75vw, 320px); aspect-ratio: 1; border-radius: 50%;
+    background: #000; border: 10px solid #ffc400; box-shadow: none;
+  }
+  #needle { width: 100%; fill: #ffc400; transition: transform .2s linear; }
+  p { margin: 0 1rem; }
+</style>
+</head>
+<body>
+  <h1 id="name">Thirsty?</h1>
+  <div id="dial">
+    <svg id="needle" viewBox="0 0 100 100" aria-label="Direction to beer">
+      <path d="M50 10 L72 72 L50 60 L28 72 Z"/>
+    </svg>
+  </div>
+  <p id="status">Sniffing for beer…</p>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let bearing = null, heading = null, rotation = 0;
+let lastFetch = null, busy = false;
+
+function metres(a, b) {
+  const rad = Math.PI / 180;
+  const x = (b.longitude - a.longitude) * rad * Math.cos(a.latitude * rad);
+  const y = (b.latitude - a.latitude) * rad;
+  return Math.hypot(x, y) * 6371000;
+}
+
+function draw() {
+  if (bearing === null) return;
+  const target = bearing - (heading ?? 0);
+  // turn the short way round, without spinning at 0/360
+  rotation += ((target - rotation) % 360 + 540) % 360 - 180;
+  $("needle").style.transform = `rotate(${rotation}deg)`;
+}
+
+async function update({ coords }) {
+  if (busy || (lastFetch && metres(lastFetch, coords) < 10)) return;
+  busy = true;
+  try {
+    const res = await fetch(`/get_closest_beer_location?latitude=${coords.latitude}&longitude=${coords.longitude}`);
+    if (res.status === 404) {
+      bearing = null;
+      $("name").textContent = "No open beer nearby";
+      $("status").textContent = "Walk a bit and we’ll look again.";
+    } else if (!res.ok) {
+      throw new Error();
+    } else {
+      const place = await res.json();
+      bearing = place.bearing;
+      $("name").textContent = place.name;
+      $("status").textContent = `${Math.round(metres(coords, place))} m away` +
+        (heading === null ? ". No compass yet, so up means north. On iPhone, tap the screen." : "");
+      draw();
+    }
+    lastFetch = coords;
+  } catch {
+    $("status").textContent = "Couldn’t search. Retrying as you move.";
+  } finally {
+    busy = false;
+  }
+}
+
+function onTurn(e) {
+  const value = e.webkitCompassHeading ?? (e.absolute && e.alpha !== null ? 360 - e.alpha : null);
+  if (value === null) return;
+  heading = value;
+  draw();
+}
+
+addEventListener("deviceorientationabsolute", onTurn); // Android
+addEventListener("deviceorientation", onTurn);         // iOS
+
+// iOS only hands out the compass after a tap, so ask on the first one
+if (window.DeviceOrientationEvent?.requestPermission) {
+  addEventListener("click", () => {
+    DeviceOrientationEvent.requestPermission().catch(console.error);
+  }, { once: true });
+}
+
+navigator.geolocation.watchPosition(
+  update,
+  () => { $("status").textContent = "Location unavailable. Check permissions and reload."; },
+  { enableHighAccuracy: true }
+);
+</script>
+</body>
+</html>
