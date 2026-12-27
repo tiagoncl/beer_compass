@@ -37,8 +37,7 @@ def get_closest_beer_location(latitude: float, longitude: float):
     try:
         place = location_manager.get_recommendable_locations(current)
     except requests.RequestException as e:
-        print(f"Overpass error: {e}", flush=True)
-        raise HTTPException(status_code=502, detail="OpenStreetMap request failed")
+        raise HTTPException(status_code=502, detail=f"Overpass error: {e}")
 
     if place is None:
         raise HTTPException(status_code=404, detail="No open beer nearby")
