@@ -102,6 +102,9 @@ async function update({ coords }) {
 function onTurn(e) {
   const value = e.webkitCompassHeading ?? (e.absolute && e.alpha !== null ? 360 - e.alpha : null);
   if (value === null) return;
+  if (heading === null) {
+    $("status").textContent = $("status").textContent.split(". No compass")[0];
+  }
   heading = value;
   draw();
 }
@@ -109,11 +112,17 @@ function onTurn(e) {
 addEventListener("deviceorientationabsolute", onTurn); // Android
 addEventListener("deviceorientation", onTurn);         // iOS
 
-// iOS only hands out the compass after a tap, so ask on the first one
+// iOS only hands out the compass after a tap
 if (window.DeviceOrientationEvent?.requestPermission) {
-  addEventListener("click", () => {
-    DeviceOrientationEvent.requestPermission().catch(console.error);
-  }, { once: true });
+  document.body.style.cursor = "pointer"; // lets iOS register taps anywhere
+  document.body.onclick = async () => {
+    try {
+      const answer = await DeviceOrientationEvent.requestPermission();
+      $("status").textContent = `Compass permission: ${answer}`;
+    } catch (err) {
+      $("status").textContent = `Compass error: ${err.message}`;
+    }
+  };
 }
 
 navigator.geolocation.watchPosition(
