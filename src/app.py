@@ -43,6 +43,7 @@ def get_closest_beer_location(latitude: float, longitude: float, elements: list[
         "latitude": place.latitude,
         "longitude": place.longitude,
         "bearing": bearing(latitude, longitude, place.latitude, place.longitude),
+        "closes_in": place.minutes_to_close(),
     }
 
 

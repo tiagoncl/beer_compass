@@ -20,6 +20,9 @@
   }
   #needle { width: 100%; fill: #ffc400; transition: transform .2s linear; }
   p { margin: 0 1rem; }
+  [hidden] { display: none; }
+  #distance { font-size: 3.5rem; font-weight: bold; }
+  p:empty { display: none; }
 </style>
 </head>
 <body>
@@ -29,6 +32,8 @@
       <path d="M50 10 L72 72 L50 60 L28 72 Z"/>
     </svg>
   </div>
+  <p id="distance"></p>
+  <p id="compass"></p>
   <p id="status">Sniffing for beer…</p>
 
 <script>
@@ -40,7 +45,7 @@ let elements = null, fetchedAt = null;
 // The phone asks OpenStreetMap itself, and again after moving 100 m
 async function loadPlaces(coords) {
   if (elements && metres(fetchedAt, coords) < 100) return;
-  const around = `(around:500,${coords.latitude},${coords.longitude})`;
+  const around = `(around:1000,${coords.latitude},${coords.longitude})`;
   const query = `[out:json][timeout:25];(
     nwr["shop"~"^(supermarket|convenience|alcohol|beverages|kiosk|wine|deli|newsagent|general)$"]${around};
     nwr["amenity"~"^(bar|pub|biergarten|cafe|restaurant|fast_food|nightclub|fuel)$"]${around};
@@ -79,6 +84,8 @@ async function update({ coords }) {
     });
     if (res.status === 404) {
       bearing = null;
+      $("dial").hidden = false;
+      $("distance").textContent = "";
       $("name").textContent = "No open beer nearby";
       $("status").textContent = "Walk a bit and we’ll look again.";
     } else if (!res.ok) {
@@ -87,8 +94,15 @@ async function update({ coords }) {
       const place = await res.json();
       bearing = place.bearing;
       $("name").textContent = place.name;
-      $("status").textContent = `${Math.round(metres(coords, place))} m away` +
-        (heading === null ? ". No compass yet, so up means north. On iPhone, tap the screen." : "");
+      const away = Math.round(metres(coords, place));
+      const arrived = away <= 20;
+      $("dial").hidden = arrived;
+      $("distance").textContent = arrived ? "Cheers!" : `${away} m`;
+      $("status").textContent = arrived ? "You’ve arrived"
+        : place.closes_in != null && place.closes_in <= 60 ? `Closes in ${place.closes_in} min`
+        : "";
+      $("compass").textContent = heading === null
+        ? "No compass yet, so up means north. On iPhone, tap the screen." : "";
       draw();
     }
     lastFetch = coords;
@@ -102,9 +116,7 @@ async function update({ coords }) {
 function onTurn(e) {
   const value = e.webkitCompassHeading ?? (e.absolute && e.alpha !== null ? 360 - e.alpha : null);
   if (value === null) return;
-  if (heading === null) {
-    $("status").textContent = $("status").textContent.split(". No compass")[0];
-  }
+  $("compass").textContent = "";
   heading = value;
   draw();
 }
