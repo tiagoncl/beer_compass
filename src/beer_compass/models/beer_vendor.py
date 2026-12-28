@@ -10,6 +10,7 @@ class BeerVendor:
     name: str
     latitude: float
     longitude: float
+    country_code: str
     hours: OpeningHours | None = None  # None means unknown
     category: str = ""
 

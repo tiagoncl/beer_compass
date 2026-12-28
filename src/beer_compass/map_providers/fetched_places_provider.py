@@ -1,15 +1,24 @@
 from math import asin, cos, radians, sin, sqrt
 
+import pytz
 from opening_hours import OpeningHours
+from tzfpy import get_tz
 
 from beer_compass.models.beer_vendor import BeerVendor
+
+ZONE_TO_COUNTRY_CODE = {
+    zone: code
+    for code, zones in pytz.country_timezones.items()
+    for zone in zones
+}
 
 
 class FetchedPlacesProvider:
     """Uses places the phone already downloaded."""
 
     def __init__(self, elements: list[dict]):
-        self._places = [self._to_location(element) for element in elements]
+        country_code = self.get_element_country(elements)  # once per request
+        self._places = [self._to_location(element, country_code) for element in elements]
 
     def fetch_closest_candidates(self, latitude, longitude, radius_m=500, n=1):
         here = (latitude, longitude)
@@ -27,7 +36,15 @@ class FetchedPlacesProvider:
         return 2 * 6_371_000 * asin(sqrt(h))
 
     @staticmethod
-    def _to_location(element: dict) -> BeerVendor:
+    def get_element_country(elements: list[dict]) -> str | None:
+        if not elements:
+            return None
+        point = elements[0].get("center", elements[0])
+        zone = get_tz(point["lon"], point["lat"])  # longitude first
+        return ZONE_TO_COUNTRY_CODE.get(zone)
+
+    @staticmethod
+    def _to_location(element: dict, country: str | None) -> BeerVendor:
         tags = element.get("tags", {})
         point = element.get("center", element)  # buildings come with a "center"
         try:
@@ -39,6 +56,7 @@ class FetchedPlacesProvider:
             name=tags.get("name", "Unnamed beer source"),
             latitude=point["lat"],
             longitude=point["lon"],
+            country_code=country,
             category=tags.get("amenity") or tags.get("shop") or "",
             hours=hours,
         )
