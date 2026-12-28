@@ -4,6 +4,8 @@ import pytz
 from opening_hours import OpeningHours
 from tzfpy import get_tz
 
+from beer_compass.additional_rules.typical_hours import \
+    apply_regional_schedules_if_original_missing
 from beer_compass.models.beer_vendor import BeerVendor
 
 ZONE_TO_COUNTRY_CODE = {
@@ -44,11 +46,14 @@ class FetchedPlacesProvider:
         return ZONE_TO_COUNTRY_CODE.get(zone)
 
     @staticmethod
-    def _to_location(element: dict, country: str | None) -> BeerVendor:
+    def _to_location(element: dict, country_code: str | None) -> BeerVendor:
         tags = element.get("tags", {})
         point = element.get("center", element)  # buildings come with a "center"
+        category = tags.get("amenity") or tags.get("shop") or ""
         try:
             raw = tags.get("opening_hours")
+            if not raw and country_code.lower() == "pt":
+                raw = apply_regional_schedules_if_original_missing(category)
             hours = OpeningHours(raw) if raw else None
         except Exception:  # malformed OSM data
             hours = None
@@ -56,7 +61,7 @@ class FetchedPlacesProvider:
             name=tags.get("name", "Unnamed beer source"),
             latitude=point["lat"],
             longitude=point["lon"],
-            country_code=country,
-            category=tags.get("amenity") or tags.get("shop") or "",
+            country_code=country_code,
+            category=category,
             hours=hours,
         )

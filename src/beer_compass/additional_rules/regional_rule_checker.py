@@ -8,7 +8,7 @@ class RegionalRuleChecker:
     @staticmethod
     def obeys_regional_rules(vendor: BeerVendor):
         if vendor.country_code.lower() == "pt" and vendor.category == "gas":
-            RegionalRuleChecker.portugal_gas_station_rules()
+            RegionalRuleChecker.portugal_gas_station_rules(vendor)
         return True
 
 
