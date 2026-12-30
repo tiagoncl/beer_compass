@@ -53,7 +53,7 @@ class FetchedPlacesProvider:
         try:
             raw = tags.get("opening_hours")
             if not raw and country_code.lower() == "pt":
-                raw = apply_regional_schedules_if_original_missing(category)
+                raw = apply_regional_schedules_if_original_missing(category, country_code)
             hours = OpeningHours(raw) if raw else None
         except Exception:  # malformed OSM data
             hours = None
